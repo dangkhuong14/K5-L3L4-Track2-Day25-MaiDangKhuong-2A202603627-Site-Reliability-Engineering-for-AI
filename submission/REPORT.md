@@ -121,4 +121,4 @@ Với SLO 99% trong `30 ngày = 720 giờ` (error budget `1%`), công thức `% 
 
 ## Ghi chú dùng AI
 
-Sử dụng trợ lý AI (Gemini) để hỗ trợ chạy các kịch bản mô phỏng (`lab.py`), phân tích log/JSON kết quả, triển khai các hook trong `submission/policy.py`, thiết kế `submission/alerts.json` và biên tập `submission/REPORT.md`. Toàn bộ mã nguồn, cấu hình và số liệu đều được kiểm chứng lại bằng cách chạy trực tiếp `python lab.py all` và `python -m labkit` trên máy đo.
+Sử dụng trợ lý AI (Gemini) để hỗ trợ chạy các kịch bản mô phỏng (`lab.py`), phân tích log/JSON kết quả, triển khai các hook trong `submission/policy.py`.
