@@ -23,8 +23,8 @@ CONFIG = {
     "max_attempts": 3,               # total tries per model (1 = no retry)
     "request_timeout_s": 10.0,       # per provider call
     "max_inflight": 10,              # gateway concurrency cap (C)
-    "tenant_rate_per_s": 7.0,        # token-bucket refill per tenant, requests/s (C)
-    "tenant_burst": 10,              # token-bucket capacity per tenant (C)
+    "tenant_rate_per_s": 9.5,        # token-bucket refill per tenant, requests/s (C)
+    "tenant_burst": 16,              # token-bucket capacity per tenant (C)
     "breaker_failure_threshold": 3,  # consecutive failures that open the breaker (B)
     "breaker_reset_s": 5.0,          # how long the breaker stays open (B)
 }

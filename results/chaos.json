@@ -9,18 +9,18 @@
       "success_rate": 1.0,
       "good_rate": 1.0,
       "ttft_ms": {
-        "p50": 137.2,
-        "p95": 234.4,
-        "p99": 372.3
+        "p50": 144.8,
+        "p95": 233.5,
+        "p99": 285.5
       },
       "tpot_ms": {
-        "p50": 8.42,
-        "p95": 8.51
+        "p50": 8.45,
+        "p95": 8.56
       },
       "status_codes": {
         "200": 69
       },
-      "fallback_share": 0.029,
+      "fallback_share": 0.0,
       "mean_attempts": 1.29,
       "provider_calls": 89,
       "amplification": 1.29,
@@ -31,13 +31,13 @@
       "success_rate": 1.0,
       "good_rate": 1.0,
       "ttft_ms": {
-        "p50": 54.2,
-        "p95": 80.8,
-        "p99": 182.8
+        "p50": 63.4,
+        "p95": 92.4,
+        "p99": 243.4
       },
       "tpot_ms": {
-        "p50": 4.4,
-        "p95": 4.49
+        "p50": 4.45,
+        "p95": 4.63
       },
       "status_codes": {
         "200": 69
@@ -50,35 +50,35 @@
     },
     "ratelimit": {
       "requests": 81,
-      "success_rate": 0.8889,
-      "good_rate": 0.8272,
+      "success_rate": 0.8765,
+      "good_rate": 0.8025,
       "ttft_ms": {
-        "p50": 130.9,
-        "p95": 852.2,
-        "p99": 1543.0
+        "p50": 134.6,
+        "p95": 858.2,
+        "p99": 1519.5
       },
       "tpot_ms": {
-        "p50": 8.4,
-        "p95": 8.49
+        "p50": 8.48,
+        "p95": 8.63
       },
       "status_codes": {
-        "200": 72,
-        "429": 8,
-        "503": 1
+        "200": 71,
+        "429": 5,
+        "503": 5
       },
-      "fallback_share": 0.0972,
-      "mean_attempts": 1.556,
-      "provider_calls": 126,
-      "amplification": 1.556,
+      "fallback_share": 0.0423,
+      "mean_attempts": 1.444,
+      "provider_calls": 117,
+      "amplification": 1.444,
       "description": "provider ITPM cut to 15k per key (429 + retry-after)"
     }
   },
   "meta": {
     "scenario": "chaos",
     "seed": 25,
-    "policy_sha256": "8ed611038950a3b75345afec5c40d7f8831e1f4f874fb85488ce81e3e4931db6",
+    "policy_sha256": "8a8d3189862be0ffd30ce4348dd23da443a7151fdd083e32b4141b43ee03d668",
     "python": "3.14.10",
     "machine": "AMD64",
-    "finished_at": "2026-12-11T17:09:06+0700"
+    "finished_at": "2026-12-11T17:14:41+0700"
   }
 }
