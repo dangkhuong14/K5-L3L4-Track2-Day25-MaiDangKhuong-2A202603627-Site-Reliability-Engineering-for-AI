@@ -43,11 +43,20 @@ Mọi số liệu dẫn kèm đường dẫn tệp trong `results/`.
 
 ## Phần C: Công bằng giữa tenant và load shedding
 
-**C1.** Cách chọn `tenant_rate_per_s`, `tenant_burst`: _(điền)_
+**C1.** Cách chọn `tenant_rate_per_s`, `tenant_burst`:
+- Provider `main-large` có `6` decode slot, mỗi request 32 output tokens mất thời gian phục vụ $W \approx 0.12 + 31 \times 0.008 \approx 0.37\text{–}0.38\text{ s}$ (công suất tối đa $\approx 6 / 0.38 \approx 15.8\text{ req/s}$).
+- Chọn `tenant_rate_per_s = 7.0 req/s` và `tenant_burst = 10`: với 2 tenant hoạt động đồng thời (`shop` 5 req/s + `noisy` bị giới hạn 7 req/s), tổng tải đi qua bucket tối đa ~`12 req/s` < `15.8 req/s`, đảm bảo `shop` không bị rớt bởi rate limit của chính mình trong khi `noisy` bị chặn từ cổng (trả `429`). `tenant_burst = 10` (~1.4 s tích lũy) cho phép hấp thụ dao động Poisson ngắn mà không cho `noisy` xả hàng trăm request cùng lúc.
+- Chọn `max_inflight = 10` (6 slot xử lý + tối đa 4 request chờ, giữ thời gian chờ hàng đợi < ~250 ms), đồng thời nếu `recent_p95_ttft_ms > 500 ms` thì siết trần xuống `6` để xả hàng đợi mà vẫn cho request mới đi qua cập nhật lại cửa sổ đo.
 
-**C2.** 503 sớm so với xếp hàng, số `shop`/`noisy` trước và sau: _(điền)_
+**C2.** 503 sớm so với xếp hàng, số `shop`/`noisy` trước và sau:
+- Với bản starter (`results/before/fairness.json`), gateway không giới hạn `noisy` (30 req/s) nên hàng đợi ở provider phình to: `shop` có `success_rate = 0.9444` nhưng `p95 TTFT = 9920.4 ms` (gấp >12 lần SLO 800 ms), khiến `shop.good_rate = 0.1111`; `noisy` có `good_rate = 0.0557` (`p95 = 9878.8 ms`), tổng `all.good_rate = 0.0616`.
+- Khi bật `TokenBucket` + `should_shed` (`results/fairness.json`), phần dư của `noisy` bị từ chối sớm (`429`: 226 req, `503`: 5 req) và 1 request vượt ngưỡng in-flight của `shop` trả `503` ngay thay vì chờ hàng đợi. Nhờ hàng đợi luôn nông, **`shop.good_rate` tăng từ `0.1111` lên `0.9722`**, **`shop` p95 TTFT giảm từ `9920.4 ms` xuống `231.7 ms`**, và các request được nhận của `noisy` cũng đạt `p95 TTFT = 278.8 ms` (`noisy.good_rate = 0.2426`).
 
-**C3.** Token bucket khi có nhiều replica và bản production: _(điền)_
+**C3.** Token bucket khi có nhiều replica và bản production:
+- Nếu gateway chạy **3 replica** mà dùng `TokenBucket` trong bộ nhớ từng process, mỗi replica giữ một bucket riêng nên tenant thực tế được phép gửi gấp 3 lần (`3 × 7 = 21 req/s`), phá vỡ mức bảo vệ provider.
+- Bản production cần:
+  1. **Trạng thái dùng chung nguyên tử (Redis + Lua script):** gộp đọc `tokens`/`last_ts`, tính lượng nạp theo thời gian Redis, trừ token và ghi lại trong một lệnh `EVAL` nguyên tử để tránh race condition giữa các replica.
+  2. **Giới hạn theo token (TPM/ITPM/OTPM) thay vì chỉ đếm request:** một request prompt dài 4.000 token tiêu tốn tài nguyên/chi phí gấp ~55 lần request 72 token; bucket nên trừ theo `input_tokens + estimated_output_tokens` (tương tự cơ chế ITPM của provider).
 
 ## Phần D: Capacity, đầu gối, Little's law
 
