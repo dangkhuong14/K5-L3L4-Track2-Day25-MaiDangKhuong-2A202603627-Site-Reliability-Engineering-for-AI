@@ -60,11 +60,30 @@ Mọi số liệu dẫn kèm đường dẫn tệp trong `results/`.
 
 ## Phần D: Capacity, đầu gối, Little's law
 
-**D1.** Đầu gối trước và sau, goodput theo offered: _(điền)_
+**D1.** Đầu gối trước và sau, goodput theo offered:
 
-**D2.** Kiểm Little's law: _(điền)_
+| Offered (req/s) | Starter goodput / p95 TTFT / good_rate (`results/before/ramp.csv`) | Policy mới goodput / p95 TTFT / good_rate (`results/ramp.csv`) |
+|---|---|---|
+| 4 | 3.5 / 167.1 ms / 1.0 | 3.5 / 153.5 ms / 1.0 |
+| 8 | 6.33 / 200.4 ms / 1.0 | 6.33 / 185.9 ms / 1.0 |
+| 12 | 11.83 / 382.0 ms / 1.0 | 11.5 / 325.4 ms / 0.9718 |
+| 16 | 16.83 / 783.8 ms / 0.9619 | 16.17 / 362.5 ms / 0.9238 |
+| 20 | 7.17 / 1497.9 ms / 0.3707 | 15.67 / 397.7 ms / 0.8103 |
+| 24 | 7.5 / 3050.5 ms / 0.3103 | 16.0 / 415.7 ms / 0.6621 |
+| 28 | 3.0 / 5080.1 ms / 0.1017 | 16.33 / 440.2 ms / 0.5537 |
 
-**D3.** Số replica cho 60 req/s và giả định: _(điền)_
+- **Đầu gối trước khi sửa:** tại `16 req/s` (`first_step_below_slo_rps = 16`, `max_goodput_rps = 16.83` trong `results/before/ramp_meta.json`). Ngay sau `16 req/s`, hàng đợi phình làm goodput **sụp mạnh** xuống `7.17 req/s` ở bậc 20 và chỉ còn `3.0 req/s` (`p95 = 5080.1 ms`) ở bậc 28.
+- **Sau khi sửa:** `TokenBucket` + `should_shed` (`max_inflight = 10`) giữ hàng đợi nông nên **goodput đi ngang (plateau)** quanh `15.67–16.33 req/s` và `p95 TTFT ≤ 440.2 ms` suốt từ 16 đến 28 req/s. Ở bậc `28 req/s`, goodput đạt **`16.33 req/s` = 100% `max_goodput_rps`** (vượt xa ngưỡng 80%). (`first_step_below_slo_rps = 12` do một vài request burst bị shed sớm ở bậc 12).
+
+**D2.** Kiểm Little's law:
+- Định luật Little: $L = \lambda \cdot W$, suy ra thông lượng tối đa lý thuyết khi lấp đầy $S = 6$ decode slot của `main-large` là $\lambda_{\max} = S / W$.
+- Từ `results/baseline.requests.jsonl`, thời gian phục vụ trung bình đo được là `mean total_ms = 402.4 ms` (`0.4024 s`; `p50 = 396.4 ms`, `min = 352.7 ms`, không tính hàng đợi là `0.12 + 31 × 0.008 = 0.368 s`).
+- Thay vào công thức: $\lambda_{\max} = 6 / 0.368 \approx 16.30\text{ req/s}$ (hoặc $6 / 0.4024 \approx 14.91\text{ req/s}$ nếu tính cả overhead HTTP/JSON). Giá trị lý thuyết `14.9–16.3 req/s` khớp sát với `max_goodput_rps = 16.33 req/s` trong `results/ramp_meta.json` (`16.83 req/s` ở `results/before/ramp_meta.json`).
+
+**D3.** Số replica cho 60 req/s và giả định:
+- **Giả định:** tải đến theo phân phối Poisson với độ dài prompt/output tương đương baseline (`~72` input tokens, `32` output tokens, $W \approx 0.37\text{–}0.40\text{ s}$); để giữ `good_rate ≥ 0.99` và `p95 TTFT ≤ 800 ms` dưới dao động burst, mỗi replica provider chỉ nên chạy ở mức ~75–80% công suất đỉnh, tức khoảng `12–13 req/s` (như ở bậc `12 req/s` starter đạt `good_rate = 1.0`, `p95 = 382 ms`).
+- **Provider (`main-large`):** $60 / 12.5 = 4.8 \Rightarrow$ cần tối thiểu **5 replica** để gánh tải, cộng 1 replica dự phòng N+1 khi deploy/sự cố = **6 replica provider**.
+- **Gateway:** gateway chỉ làm I/O nhẹ (auth, bucket, proxy SSE), một instance xử lý được >100 req/s, nên cần **2–3 replica gateway** phía sau load balancer để đảm bảo HA (không có single point of failure) kết hợp Redis dùng chung cho `TokenBucket`.
 
 ## Phần E: Cảnh báo, runbook, postmortem
 
