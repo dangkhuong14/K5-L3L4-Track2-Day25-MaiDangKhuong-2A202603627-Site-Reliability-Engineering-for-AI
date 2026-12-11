@@ -26,12 +26,20 @@ Mọi số liệu dẫn kèm đường dẫn tệp trong `results/`.
 
 | Thay đổi | errors: success / p95 / amp | outage: success / p95 / amp | ratelimit: success / p95 / amp |
 |---|---|---|---|
-| starter (`results/before/chaos.json`) | _(điền)_ | _(điền)_ | _(điền)_ |
-| _(điền)_ | _(điền)_ | _(điền)_ | _(điền)_ |
+| starter (`results/before/chaos.json`) | 0.7681 / 168.5 ms / 1.0 | 0.0 / None / 1.0 | 0.8519 / 190.0 ms / 1.0 |
+| + `is_retryable` + `max_attempts=3` | 0.9855 / 171.8 ms / 1.275 | 0.0 / None / 3.0 | 0.8519 / 180.2 ms / 1.309 |
+| + `backoff_delay` (full jitter, cap 0.35s) | 1.0 / 256.9 ms / 1.29 | 0.0 / None / 3.0 | 0.8765 / 822.8 ms / 1.432 |
+| + `CircuitBreaker` (threshold=3, reset=5s) | 1.0 / 235.1 ms / 1.29 | 0.0 / None / 0.13 | 0.8642 / 813.0 ms / 1.296 |
+| + `fallback_model="fallback-small"` (`results/chaos.json`) | 1.0 / 234.4 ms / 1.29 | 1.0 / 80.8 ms / 1.13 | 0.8889 / 852.2 ms / 1.556 |
 
-**B2.** Status được retry và lý do: _(điền)_
+**B2.** Status được retry và lý do:
+- **Retry các mã lỗi tạm thời:** `429` (Too Many Requests — hết hạn mức ITPM tạm thời), `500`, `502`, `503`, `504` (lỗi server/gateway/upstream nhất thời hoặc mất kết nối). Khi gặp các lỗi này, thử lại sau một khoảng backoff có jitter có xác suất thành công cao (như `errors` tăng `success_rate` từ `0.7681` lên `1.0`).
+- **Không retry các mã `4xx` khác (`400`, `401`, `403`, `404`):** Đây là lỗi phía client mang tính tất định (deterministic). Ví dụ: retry `400` (payload sai) luôn thất bại và nhân tải vô ích; retry `401`/`403` (API key sai hoặc không có quyền) vừa tốn slot/kết nối gateway vừa có thể kích hoạt cơ chế khóa bảo mật ở provider.
 
-**B3.** Đánh đổi `retry-after` với TTFT ở `ratelimit`: _(điền)_
+**B3.** Đánh đổi `retry-after` với TTFT ở `ratelimit`:
+- Trong `ratelimit`, provider cắt ITPM xuống `15.000` token/phút/key (~`3.47 req/s` với ~72 input tokens/req), trong khi tải vào là `8 req/s`, nên `429` kèm `retry-after` thường ≥ 1 s.
+- Nếu chờ đủ `retry-after` không giới hạn, `success_rate` được cứu nhưng thời gian sleep + xử lý vượt xa SLO `TTFT p95 ≤ 800 ms` (kéo `good_rate` xuống). Nếu không chờ (`0 s`, như bước chỉ bật `is_retryable`), `p95 TTFT` thấp (`180.2 ms`) nhưng retry bắn ngay vào bucket đang cạn nên `success_rate` kẹt ở `0.8519`.
+- **Lựa chọn:** Tôn trọng `retry-after` cộng jitter nhỏ `[0, 50 ms]` nhưng **đặt trần `0.35 s`** mỗi lần sleep. Nhờ đó ở `results/chaos.json`, `success_rate` tăng lên `0.8889` (`good_rate = 0.8272`), `p95 TTFT = 852.2 ms` (chỉ nhỉnh hơn ngưỡng 800 ms một chút do một số request retry 2 lần), và `fallback_share = 0.0972`.
 
 ## Phần C: Công bằng giữa tenant và load shedding
 
